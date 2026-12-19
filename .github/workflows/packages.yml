@@ -21,7 +21,7 @@ jobs:
       - name: Testes e executável autocontido
         run: |
           .venv/bin/python -m unittest discover -s tests -v
-          .venv/bin/pyinstaller --noconfirm --clean --onedir --name modo-filme packaging/launcher.py
+          .venv/bin/pyinstaller --noconfirm --clean --onedir --paths . --name modo-filme packaging/launcher.py
           dist/modo-filme/modo-filme --self-test
           set +e
           timeout 8s xvfb-run -a dist/modo-filme/modo-filme
