@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from .detector import detect, System
 from .profiles import generate
+from .manual import discover_options
+from .manual_ui import ManualPage
 from .installer import apply, restore, ensure_flatpak, atomic_write, InstallError
 
 BG = "#10141d"
@@ -102,6 +104,8 @@ class App(tk.Tk):
         preview = ttk.Frame(book, padding=16)
         diagnostics = ttk.Frame(book, padding=16)
         book.add(dashboard, text="Visão geral")
+        self.manual_page = ManualPage(book, self.refresh_preview, self.base_profile)
+        book.add(self.manual_page, text="Manual")
         book.add(preview, text="mpv.conf")
         book.add(diagnostics, text="Diagnóstico")
         self.summary = ttk.Label(dashboard, text="Aguardando diagnóstico…", justify="left", wraplength=505, font=("TkDefaultFont", 12))
@@ -146,8 +150,11 @@ class App(tk.Tk):
     def selected(self):
         return [self.system.players[int(i)] for i in self.tree.selection()]
 
-    def profile(self):
+    def base_profile(self):
         return generate(self.system, self.gpu.get().split(" · ")[0], self.audio.get(), self.fallback.get())
+
+    def profile(self):
+        return self.manual_page.profile(self.base_profile())
 
     def refresh_preview(self, _event=None):
         profile = self.profile()
@@ -157,7 +164,7 @@ class App(tk.Tk):
             content += "\n# MPC-QT — exportação manual em Options > Tweaks:\n" + profile.tweaks()
         self.write(self.preview, content)
         self.plan.configure(text=f"Perfil: {profile.name}\nDestinos: " + (", ".join(p.name for p in selected) or "nenhum") +
-                            "\nSem shaders de upscale • HDR→SDR • cache controlado")
+                            ("\nOpções manuais marcadas: " + str(len(self.manual_page.selections)) if profile.manual else "\nSem shaders de upscale • HDR→SDR • cache controlado"))
         if not self.busy:
             self.apply_btn.configure(state="normal" if selected else "disabled")
             self.restore_btn.configure(state="normal" if any(not p.manual for p in selected) else "disabled")
@@ -194,7 +201,15 @@ class App(tk.Tk):
         self.after(80, self.poll)
 
     def start_detect(self):
-        self.task("Inspecionando o sistema…", detect, self.show_system)
+        def work():
+            system = detect()
+            catalog, confirmed = discover_options(system.players)
+            return system, catalog, confirmed
+        def ready(data):
+            system, catalog, confirmed = data
+            self.show_system(system)
+            self.manual_page.update_catalog(catalog, confirmed)
+        self.task("Inspecionando o sistema e as opções do MPV…", work, ready)
 
     def show_system(self, s):
         self.system = s
@@ -215,8 +230,16 @@ class App(tk.Tk):
         targets, profile, perms = self.selected(), self.profile(), self.permissions.get()
         safe = generate(self.system, self.gpu.get().split(" · ")[0], self.audio.get(), True)
         if not targets: return
+        if profile.manual and not profile.options:
+            if not messagebox.askyesno("Configuração vazia", "Você removeu a base automática e não marcou opções. Gerar um arquivo vazio?"):
+                return
+        selections = dict(self.manual_page.selections)
+        catalog = dict(self.manual_page.catalog)
+        confirmed = self.manual_page.confirmed
         info = "\n".join(str(p.config) for p in targets)
-        if self.audio.get() == "hdmi":
+        if profile.manual:
+            info += "\n\nModo manual: as escolhas serão mantidas; não haverá fallback automático que as descarte."
+        if profile.options.get("audio-spdif", ("", ""))[0]:
             info += "\n\nAVISO: bitstream pode ficar sem som se o equipamento não oferecer suporte ao codec."
         if perms:
             info += "\n\nSerá alterado o override Flatpak por aplicativo; a restauração de mpv.conf não desfaz permissões."
@@ -225,16 +248,20 @@ class App(tk.Tk):
             messages = []
             for p in targets:
                 try:
+                    if not p.manual and p.name in confirmed:
+                        missing = [name for name in selections if p.name not in catalog[name].targets]
+                        if missing:
+                            raise InstallError("Opções não disponíveis neste MPV: " + ", ".join(missing))
                     if p.manual:
                         if perms: ensure_flatpak(p)
                         atomic_write(p.config, profile.tweaks().encode())
-                        messages.append(f"{p.name}: opções exportadas para {p.config}. Cole em Options > Tweaks. Não aplicado ao player.")
+                        messages.append(f"{p.name}: opções compatíveis exportadas para {p.config}. Cole em Options > Tweaks. Não aplicado ao player. Opções fora da lista compatível não foram exportadas.")
                     else:
                         try:
                             messages.append(apply(p, profile, perms))
                         except InstallError as exc:
                             # Retry only parser/test failures, never failed file writes or overrides.
-                            if str(exc).startswith("Teste do MPV falhou") and profile.options != safe.options:
+                            if not profile.manual and str(exc).startswith("Teste do MPV falhou") and profile.options != safe.options:
                                 messages.append(apply(p, safe, perms) + "\nPerfil conservador usado após falha do perfil inicial.")
                             else:
                                 raise
