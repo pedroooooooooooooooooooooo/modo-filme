@@ -67,13 +67,20 @@ def validate(player: Player, profile: Profile):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(profile.config().encode())
-        r = run(*player.command, "--no-config", f"--include={staged}", *args,
+        if profile.manual:
+            # Parser-only: do not start media with manually chosen settings
+            # (pause, looping, display, etc.). Do not silently discard options.
+            r = run(*player.command, "--no-config", f"--include={staged}", *args,
+                    "--list-options", timeout=18)
+        else:
+            r = run(*player.command, "--no-config", f"--include={staged}", *args,
                 "--idle=once", "--load-scripts=no", "--force-window=no", "--input-terminal=no",
                 "--terminal=yes", "--msg-level=all=warn", "--vo=null", "--ao=null",
                 "--hwdec=no", "--frames=1", "av://lavfi:color=c=black:s=32x32:r=1:d=1", timeout=18)
     finally:
         Path(staged).unlink(missing_ok=True)
-    error = re.search(r"error parsing|option .*not found|unknown option|invalid value|error setting option|deprecated|removed option|error loading config|could not open.*conf|failed to open.*conf|error parsing config", r.output, re.I)
+    output = "\n".join(line for line in r.output.splitlines() if not re.match(r"^\s*--[\w-]+\s+", line)) if profile.manual else r.output
+    error = re.search(r"error parsing|option .*not found|unknown option|invalid value|error setting option|deprecated|removed option|error loading config|could not open.*conf|failed to open.*conf|error parsing config", output, re.I)
     if r.code != 0 or error:
         raise InstallError("Teste do MPV falhou; nenhum mpv.conf foi alterado.\n" + r.output[-3500:])
     return r.output or "Teste de opções concluído."
