@@ -1,0 +1,78 @@
+name: Pacotes Linux
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências de compilação
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv flatpak flatpak-builder xvfb libgl1 zstd
+          python3 -m venv .venv
+          .venv/bin/pip install 'pyinstaller==6.12.0'
+      - name: Testes e executável autocontido
+        run: |
+          .venv/bin/python -m unittest discover -s tests -v
+          .venv/bin/pyinstaller --noconfirm --clean --onedir --name modo-filme packaging/launcher.py
+          dist/modo-filme/modo-filme --self-test
+          set +e
+          timeout 8s xvfb-run -a dist/modo-filme/modo-filme
+          code=$?
+          set -e
+          test "$code" -eq 124
+      - name: Compilar AppImage
+        run: bash packaging/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModoFilme-AppImage-x86_64
+          path: output/ModoFilme-x86_64.AppImage
+          if-no-files-found: error
+      - name: Compilar Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --assumeyes --force-clean --repo=flatpak-repo flatpak-build packaging/io.github.pedroooooooooooooooooooooo.ModoFilme.yml
+          flatpak build-bundle flatpak-repo output/ModoFilme-x86_64.flatpak io.github.pedroooooooooooooooooooooo.ModoFilme
+          flatpak install --user --noninteractive -y output/ModoFilme-x86_64.flatpak
+          flatpak run io.github.pedroooooooooooooooooooooo.ModoFilme --self-test
+          (cd output && sha256sum ModoFilme-x86_64.AppImage ModoFilme-x86_64.flatpak > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModoFilme-Flatpak-x86_64
+          path: |
+            output/ModoFilme-x86_64.flatpak
+            output/SHA256SUMS
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ModoFilme-*
+          merge-multiple: true
+          path: output
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          tag="$REF_NAME"
+          if [[ "$tag" == main ]]; then tag="build-${COMMIT:0:12}"; fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" output/* --clobber
+          else
+            gh release create "$tag" output/* --target "$COMMIT" --title "Modo Filme $tag" --notes "AppImage e Flatpak Linux x86_64, compilados pelo GitHub Actions."
+          fi
