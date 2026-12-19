@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modo-filme"
+version = "0.1.0"
+description = "Assistente de configuração do MPV para Linux"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.gui-scripts]
+modo-filme = "modo_filme.ui:main"
+
+[tool.setuptools.packages.find]
+include = ["modo_filme*"]
