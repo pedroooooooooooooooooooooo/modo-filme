@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Modo Filme
+Comment=Otimizador de MPV para Linux
+Exec=modo-filme
+Icon=io.github.pedroooooooooooooooooooooo.ModoFilme
+Terminal=false
+Categories=AudioVideo;Settings;
