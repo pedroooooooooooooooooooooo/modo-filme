@@ -15,12 +15,12 @@ jobs:
       - name: Dependências de compilação
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk python3-venv flatpak flatpak-builder xvfb libgl1 zstd
+          sudo apt-get install -y python3-tk python3-venv mpv flatpak flatpak-builder xvfb libgl1 zstd
           python3 -m venv .venv
           .venv/bin/pip install 'pyinstaller==6.12.0'
       - name: Testes e executável autocontido
         run: |
-          .venv/bin/python -m unittest discover -s tests -v
+          xvfb-run -a .venv/bin/python -m unittest discover -s tests -v
           .venv/bin/pyinstaller --noconfirm --clean --onedir --paths . --name modo-filme packaging/launcher.py
           dist/modo-filme/modo-filme --self-test
           set +e
