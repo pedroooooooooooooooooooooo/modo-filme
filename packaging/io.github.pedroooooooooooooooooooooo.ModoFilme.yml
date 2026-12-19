@@ -1,0 +1,33 @@
+app-id: io.github.pedroooooooooooooooooooooo.ModoFilme
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: modo-filme
+finish-args:
+  - --share=ipc
+  - --socket=x11
+  - --device=dri
+  # This host configuration manager intentionally needs to run fixed host tools.
+  # org.freedesktop.Flatpak is powerful: this is not a strong security sandbox.
+  - --talk-name=org.freedesktop.Flatpak
+  - --filesystem=xdg-config/mpv:create
+  - --filesystem=~/.var/app/io.mpv.Mpv/config/mpv:create
+  - --filesystem=~/.var/app/io.github.mpc_qt.mpc-qt/config/mpc-qt:create
+  - --filesystem=~/snap/mpv:create
+modules:
+  - name: modo-filme
+    buildsystem: simple
+    build-commands:
+      - install -d /app/lib/modo-filme /app/bin
+      - cp -a payload/. /app/lib/modo-filme/
+      - ln -s /app/lib/modo-filme/modo-filme /app/bin/modo-filme
+      - install -Dm644 io.github.pedroooooooooooooooooooooo.ModoFilme.desktop /app/share/applications/io.github.pedroooooooooooooooooooooo.ModoFilme.desktop
+      - install -Dm644 io.github.pedroooooooooooooooooooooo.ModoFilme.svg /app/share/icons/hicolor/scalable/apps/io.github.pedroooooooooooooooooooooo.ModoFilme.svg
+    sources:
+      - type: dir
+        path: ../dist/modo-filme
+        dest: payload
+      - type: file
+        path: io.github.pedroooooooooooooooooooooo.ModoFilme.desktop
+      - type: file
+        path: io.github.pedroooooooooooooooooooooo.ModoFilme.svg
