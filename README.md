@@ -1,4 +1,4 @@
-# Modo Filme 0.1.0
+# Modo Filme 0.2.0
 
 Assistente desktop Linux gratuito e open-source, licenciado sob MIT.
 O aplicativo não reproduz vídeo: configura as instalações de MPV encontradas.
@@ -138,8 +138,8 @@ Os testes unitários simulam o executável mpv, verificam perfis, caminhos,
 restauração, falhas, symlinks e depreciações. O ambiente de desenvolvimento
 não tinha MPV nem servidor gráfico: a reprodução, os comandos Flatpak/Snap reais,
 a apresentação visual e o suporte de hardware ainda precisam de teste no Linux
-do usuário. Não há pacote RPM/DEB/Arch/Flatpak do próprio Modo Filme nesta versão;
-a detecção desses formatos de MPV e o instalador do menu estão implementados.
+do usuário. Não há pacote RPM/DEB/Arch do próprio Modo Filme nesta versão;
+AppImage e Flatpak são distribuídos pelo GitHub Actions.
 Ollama é uma extensão opcional futura; o núcleo inteiro funciona offline.
 
 ## Estrutura
@@ -201,3 +201,33 @@ A edição Flatpak usa X11/XWayland para Tk. Se seu XDG_CONFIG_HOME personalizad
 não estiver acessível à sandbox, use AppImage ou conceda acesso específico ao
 diretório de configuração. Nem AppImage nem Flatpak dependem do Python instalado
 no host para executar a interface.
+
+## Novo em 0.2.0 — Manual
+
+A aba **Manual** oferece pesquisa por nome, categoria ou resumo, uma lista de
+opções com seleção individual, edição de valores, filtro das marcadas e dicas
+ao posicionar o mouse. O campo de valor permite digitar ou escolher sugestões
+do MPV. Clique na coluna Ativa ou use Espaço para alternar; use Marcar / atualizar
+para salvar a edição na prévia. O botão global Aplicar agora continua validando
+e gerando backup antes de alterar os arquivos.
+
+- O perfil automático pode ser mantido como base ou desmarcado para gerar
+  exclusivamente as opções escolhidas. Não marcar uma opção significa deixá-la
+  fora da seleção manual (ou manter o valor da base automática).
+- O catálogo em português funciona offline e inclui mais de 100 opções comuns.
+  Com MPV disponível, o programa consulta cada instalação com
+  `--no-config --list-options` e mostra todas as opções retornadas, agrupadas.
+  Valores, tipos e presença são reportados pela versão instalada. Se o manual
+  local estiver disponível, tenta obter um trecho descritivo em inglês para
+  opções sem resumo próprio; caso contrário apresenta metadados e categoria.
+- Opções obsoletas, aliases, comandos de execução, carregamento arbitrário de
+  arquivos/scripts e opções avançadas não revisadas são exibidos para consulta;
+  não são ativáveis pela interface. Não há promessa de suporte a todos os
+  parâmetros em todos os renderizadores.
+- Seleções manuais não são descartadas em fallback automático: o destino é
+  rejeitado se apresentar opção incompatível. A validação manual testa a
+  interpretação das opções com `--list-options`, sem abrir um vídeo, para
+  não iniciar reprodução/loops/efeitos colaterais. Isso não comprova o
+  funcionamento real da GPU ou da saída de áudio.
+- As escolhas ficam na sessão atual até aplicar; o mpv.conf gerado persiste.
+  MPC-QT continua exportando apenas a lista limitada de opções compatíveis.

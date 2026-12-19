@@ -2,17 +2,27 @@
 from dataclasses import dataclass
 from .detector import System
 
+def config_value(value):
+    # MPV config escaping: fixed byte-length quotes keep #, leading quotes and
+    # whitespace literal. Prevent injected config lines.
+    if any(c in value for c in ("\n", "\r", "\x00")):
+        raise ValueError("Valor deve ter uma única linha")
+    if "#" in value or value.startswith(('"', "'", "%")) or value != value.strip():
+        return f"%{len(value.encode('utf-8'))}%{value}"
+    return value
+
 @dataclass
 class Profile:
     name: str
     options: dict[str, tuple[str, str]]
+    manual: bool = False
     def config(self):
         return "# Modo Filme — perfil " + self.name + "\n# Arquivo gerado; backup antes da aplicação.\n\n" + "\n".join(
-            f"# {why}\n{k}={v}" for k, (v, why) in self.options.items()) + "\n"
+            f"# {why}\n{k}={config_value(v)}" for k, (v, why) in self.options.items()) + "\n"
     def tweaks(self):
         # MPC-QT embeds libmpv; renderer and audio are configured in its UI.
         allowed = {"tone-mapping", "hdr-compute-peak", "target-trc", "target-prim", "cache", "demuxer-max-bytes", "video-sync"}
-        return " ".join(f"{k}={v}" for k, (v, _) in self.options.items() if k in allowed) + "\n"
+        return " ".join(f"{k}={v}" for k, (v, _) in self.options.items() if k in allowed and not any(c.isspace() for c in v)) + "\n"
 
 def generate(s: System, vendor: str, audio="pcm", conservative=False) -> Profile:
     o = {}
