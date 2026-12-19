@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Modo Filme
+Comment=Configuração inteligente e reversível do MPV
+Exec=modo-filme
+Icon=video-display
+Terminal=false
+Categories=AudioVideo;Settings;
